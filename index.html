@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Google Clock</title>
+    <style>
+        :root {
+            --bg: #101318;
+            --surface: #1a1f26;
+            --surface-variant: #28303d;
+            --surface-card: #1f2732;
+            --primary: #a8c7fa;
+            --on-primary: #042f66;
+            --secondary-container: #334458;
+            --on-secondary-container: #d2e3fc;
+            --tertiary: #d0bcff;
+            --on-tertiary: #381e72;
+            --text-main: #e2e2e9;
+            --text-sub: #8c9199;
+            --border-subtle: #414754;
+            --danger: #f2b8b5;
+            --timer-alert-bg: #1e3a5f;
+            --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-family);
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+        }
+
+        .app-container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ===== サイドバー (PC) ===== */
+        .sidebar {
+            width: 260px;
+            background-color: var(--bg);
+            padding: 24px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-shrink: 0;
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .fab-btn {
+            background-color: var(--tertiary);
+            color: var(--on-tertiary);
+            border: none;
+            border-radius: 16px;
+            padding: 16px 20px;
+            font-size: 15px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            margin-bottom: 24px;
+            transition: all 0.2s;
+        }
+        .fab-btn:active { transform: scale(0.96); }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 14px 20px;
+            border-radius: 28px;
+            color: var(--text-main);
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-size: 15px;
+            font-weight: 500;
+        }
+        .nav-item.active {
+            background-color: var(--secondary-container);
+            color: var(--on-secondary-container);
+            font-weight: 600;
+        }
+
+        /* ===== メイン画面 ===== */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 30px 40px;
+            position: relative;
+            overflow-y: auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+        .header-title { font-size: 22px; font-weight: 400; }
+
+        .view-section {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+        }
+        .view-section.active { display: flex; }
+
+        /* ===== 時計 ===== */
+        .clock-huge {
+            font-size: clamp(64px, 12vw, 110px);
+            font-weight: 400;
+            color: var(--text-main);
+            line-height: 1;
+        }
+        .clock-sec {
+            font-size: clamp(24px, 4vw, 36px);
+            color: var(--primary);
+            margin-left: 8px;
+        }
+        .date-sub {
+            font-size: 18px;
+            color: var(--text-sub);
+            margin-top: 16px;
+            margin-bottom: 20px;
+        }
+        .world-clock-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 16px;
+            width: 100%;
+            max-width: 800px;
+            margin-top: 20px;
+        }
+
+        /* ===== タイマー ===== */
+        .timer-card {
+            background-color: var(--surface-card);
+            border-radius: 28px;
+            width: 100%;
+            max-width: 900px;
+            min-height: 440px;
+            padding: 30px;
+            display: flex;
+            position: relative;
+            justify-content: space-around;
+            align-items: center;
+            transition: background-color 0.3s;
+        }
+        .timer-card.overtime {
+            background-color: var(--timer-alert-bg);
+        }
+        .timer-left {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .timer-svg {
+            transform: rotate(-90deg);
+            width: 100%;
+            height: 100%;
+        }
+        .timer-circle-bg {
+            fill: none;
+            stroke: var(--surface-variant);
+            stroke-width: 10;
+        }
+        .timer-circle-fg {
+            fill: none;
+            stroke: var(--primary);
+            stroke-width: 10;
+            stroke-linecap: round;
+            stroke-dasharray: 816;
+            stroke-dashoffset: 0;
+            transition: stroke-dashoffset 0.1s linear;
+        }
+        .timer-time-text {
+            position: absolute;
+            font-size: 54px;
+            font-weight: 400;
+            font-variant-numeric: tabular-nums;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .reset-icon-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-sub);
+            cursor: pointer;
+            margin-top: 8px;
+            padding: 4px;
+        }
+        .reset-icon-btn:hover { color: var(--text-main); }
+
+        .timer-controls-right {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .btn-pill {
+            background: var(--surface-variant);
+            color: var(--text-main);
+            border: none;
+            border-radius: 36px;
+            width: 150px;
+            height: 80px;
+            font-size: 20px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.1s;
+        }
+        .btn-pill:active { transform: scale(0.96); }
+        .btn-primary-pill {
+            background: var(--primary);
+            color: var(--on-primary);
+            border-radius: 40px;
+        }
+
+        /* ===== アラーム ===== */
+        .alarm-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+            width: 100%;
+            max-width: 800px;
+        }
+        .alarm-card {
+            background-color: var(--surface-card);
+            border-radius: 24px;
+            padding: 20px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .alarm-time { font-size: 40px; }
+        .alarm-days { font-size: 13px; color: var(--text-sub); margin-bottom: 4px; }
+
+        /* スイッチ */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 52px;
+            height: 32px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: var(--surface-variant);
+            transition: .3s;
+            border-radius: 32px;
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 20px; width: 20px;
+            left: 6px; bottom: 6px; background-color: var(--text-sub);
+            transition: .3s; border-radius: 50%;
+        }
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before {
+            transform: translateX(20px);
+            background-color: var(--on-primary);
+        }
+
+        /* ===== ストップウォッチ ===== */
+        .sw-digits {
+            font-size: clamp(54px, 11vw, 100px);
+            font-variant-numeric: tabular-nums;
+            margin-bottom: 40px;
+        }
+
+        /* ===== モーダル (アラーム/タイマー作成) ===== */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-card {
+            background: var(--surface-card);
+            border-radius: 28px;
+            padding: 28px;
+            width: 90%;
+            max-width: 360px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .modal-card input[type="time"], .modal-card input[type="text"] {
+            background: var(--bg);
+            border: 1px solid var(--border-subtle);
+            color: #fff;
+            font-size: 24px;
+            padding: 12px;
+            border-radius: 12px;
+            text-align: center;
+            outline: none;
+        }
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        .modal-btn {
+            background: transparent;
+            border: none;
+            color: var(--primary);
+            font-size: 15px;
+            font-weight: 600;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+        }
+
+        /* ===== スマホ最適化 (レスポンシブ) ===== */
+        @media (max-width: 768px) {
+            .app-container { flex-direction: column; }
+            .sidebar {
+                position: fixed;
+                bottom: 0; left: 0; width: 100%; height: 72px;
+                border-right: none;
+                border-top: 1px solid rgba(255, 255, 255, 0.08);
+                flex-direction: row;
+                justify-content: space-around;
+                align-items: center;
+                padding: 0 8px;
+                background: #15191f;
+                z-index: 100;
+            }
+            .fab-btn { display: none; }
+            .nav-item {
+                flex-direction: column;
+                gap: 4px;
+                padding: 8px 12px;
+                font-size: 11px;
+                border-radius: 16px;
+            }
+            .main-content { padding: 16px 16px 88px 16px; }
+            .timer-card {
+                flex-direction: column;
+                padding: 24px 16px;
+                gap: 20px;
+            }
+            .timer-controls-right {
+                flex-direction: row;
+                width: 100%;
+                justify-content: space-evenly;
+            }
+            .btn-pill { width: 130px; height: 65px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- サイドバー (PC) / ボトムバー (スマホ) -->
+    <aside class="sidebar">
+        <button class="fab-btn" onclick="openCreateModal()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+            <span id="fabText">タイマーを追加</span>
+        </button>
+        <div class="nav-item" onclick="changeTab('alarm')">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+            <span>アラーム</span>
+        </div>
+        <div class="nav-item" onclick="changeTab('clock')">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+            <span>世界時計</span>
+        </div>
+        <div class="nav-item active" onclick="changeTab('timer')">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 2v6h.01L6 8.01 10 12l-4 4 .01.01H6V22h12v-5.99h-.01L18 16l-4-4 4-3.99-.01-.01H18V2H6zm10 14.5V20H8v-3.5l4-4 4 4zm-4-5l-4-4V4h8v3.5l-4 4z"/></svg>
+            <span>タイマー</span>
+        </div>
+        <div class="nav-item" onclick="changeTab('stopwatch')">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19.03 7.39l1.42-1.42c-.45-.51-.9-.97-1.41-1.41L17.62 6c-1.55-1.26-3.5-2-5.62-2-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM13 14h-2V8h2v6z"/></svg>
+            <span>ストップウォッチ</span>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <div class="header">
+            <h1 class="header-title" id="pageTitle">タイマー</h1>
+            <div style="display:flex; gap:10px;">
+                <button class="modal-btn" id="mobileAddBtn" onclick="openCreateModal()" style="display:none;">＋ 追加</button>
+            </div>
+        </div>
+
+        <!-- 1. タイマービュー -->
+        <section id="view-timer" class="view-section active">
+            <div class="timer-card" id="timerCard">
+                <div class="timer-left">
+                    <svg class="timer-svg" viewBox="0 0 300 300">
+                        <circle class="timer-circle-bg" cx="150" cy="150" r="130"></circle>
+                        <circle class="timer-circle-fg" id="timerCircle" cx="150" cy="150" r="130"></circle>
+                    </svg>
+                    <div class="timer-time-text">
+                        <span id="timerDigits">6:00</span>
+                        <button class="reset-icon-btn" onclick="resetTimer()" title="リセット">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="timer-controls-right">
+                    <button class="btn-pill" onclick="addTimerMinute()">+1:00</button>
+                    <button class="btn-pill btn-primary-pill" id="timerBtn" onclick="toggleTimer()">
+                        <svg id="timerIcon" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. アラームビュー -->
+        <section id="view-alarm" class="view-section">
+            <div class="alarm-grid" id="alarmContainer"></div>
+        </section>
+
+        <!-- 3. 時計・電波補正ビュー -->
+        <section id="view-clock" class="view-section">
+            <div style="display: flex; align-items: baseline;">
+                <div class="clock-huge" id="mainTime">00:00</div>
+                <div class="clock-sec" id="mainSec">:00</div>
+            </div>
+            <div class="date-sub" id="mainDate">--月--日</div>
+            
+            <div class="btn-pill" style="width: auto; height: 48px; padding: 0 20px; font-size: 14px;" onclick="syncNTP()" id="ntpBtn">
+                電波時刻補正 (NTP)
+            </div>
+            <div class="world-clock-list" id="worldClockList"></div>
+        </section>
+
+        <!-- 4. ストップウォッチビュー -->
+        <section id="view-stopwatch" class="view-section">
+            <div class="sw-digits" id="swDigits">00:00.00</div>
+            <div style="display: flex; gap: 16px;">
+                <button class="btn-pill btn-primary-pill" id="swActionBtn" onclick="toggleSW()">開始</button>
+                <button class="btn-pill" onclick="resetSW()">リセット</button>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- 作成モーダル (アラーム/タイマー) -->
+<div class="modal-overlay" id="createModal">
+    <div class="modal-card">
+        <h3 id="modalTitle" style="font-weight: 500;">追加</h3>
+        <input type="time" id="modalTimeInput" value="07:00">
+        <input type="text" id="modalLabelInput" placeholder="ラベル (例: 起床)">
+        <div class="modal-actions">
+            <button class="modal-btn" onclick="closeModal()">キャンセル</button>
+            <button class="modal-btn" style="color:var(--tertiary);" onclick="saveModalData()">保存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* ==========================================================
+       1. タブ管理
+       ========================================================== */
+    const titles = { alarm: 'アラーム', clock: '世界時計', timer: 'タイマー', stopwatch: 'ストップウォッチ' };
+    const fabTexts = { alarm: 'アラームを追加', clock: '都市を追加', timer: 'タイマー設定', stopwatch: 'リセット' };
+    let currentTab = 'timer';
+
+    function changeTab(tab) {
+        currentTab = tab;
+        document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        
+        document.getElementById(`view-${tab}`).classList.add('active');
+        document.getElementById('pageTitle').textContent = titles[tab];
+        document.getElementById('fabText').textContent = fabTexts[tab];
+
+        const tabs = ['alarm', 'clock', 'timer', 'stopwatch'];
+        document.querySelectorAll('.nav-item')[tabs.indexOf(tab)].classList.add('active');
+        
+        // スマホ用追加ボタン表示切替
+        const mBtn = document.getElementById('mobileAddBtn');
+        mBtn.style.display = (tab === 'alarm' || tab === 'timer') ? 'block' : 'none';
+    }
+
+    /* ==========================================================
+       2. Web Audio API アラームサウンド
+       ========================================================== */
+    let audioCtx = null;
+    function playBeepSound(freq = 880, count = 2) {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        for (let i = 0; i < count; i++) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.value = freq;
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            const t = audioCtx.currentTime + (i * 0.15);
+            osc.start(t);
+            osc.stop(t + 0.1);
+        }
+    }
+
+    /* ==========================================================
+       3. タイマー (完全動作ロジック)
+       ========================================================== */
+    let timerTotalSec = 360;      // 6分初期設定
+    let timerRemainingSec = 360;  // 残り秒
+    let timerRunning = false;
+    let timerInterval = null;
+    const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * 130; // 約816.8
+
+    function renderTimer() {
+        const circle = document.getElementById('timerCircle');
+        const digits = document.getElementById('timerDigits');
+        const card = document.getElementById('timerCard');
+
+        if (timerRemainingSec >= 0) {
+            card.classList.remove('overtime');
+            const m = Math.floor(timerRemainingSec / 60);
+            const s = timerRemainingSec % 60;
+            digits.textContent = `${m}:${String(s).padStart(2, '0')}`;
+            
+            const progress = timerTotalSec > 0 ? (timerRemainingSec / timerTotalSec) : 0;
+            circle.style.strokeDashoffset = CIRCLE_CIRCUMFERENCE * (1 - progress);
+        } else {
+            // 時間超過時 (-1, -2秒...)
+            card.classList.add('overtime');
+            digits.textContent = `-${Math.abs(timerRemainingSec)}`;
+            circle.style.strokeDashoffset = 0;
+            playBeepSound(980, 1);
+        }
+    }
+
+    function toggleTimer() {
+        const icon = document.getElementById('timerIcon');
+        if (timerRunning) {
+            clearInterval(timerInterval);
+            timerRunning = false;
+            icon.innerHTML = '<path d="M8 5v14l11-7z"/>'; // 再生アイコン
+        } else {
+            timerRunning = true;
+            icon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'; // 一時停止アイコン
+            timerInterval = setInterval(() => {
+                timerRemainingSec--;
+                renderTimer();
+            }, 1000);
+        }
+    }
+
+    function resetTimer() {
+        clearInterval(timerInterval);
+        timerRunning = false;
+        timerRemainingSec = timerTotalSec;
+        document.getElementById('timerIcon').innerHTML = '<path d="M8 5v14l11-7z"/>';
+        renderTimer();
+    }
+
+    function addTimerMinute() {
+        timerTotalSec += 60;
+        timerRemainingSec += 60;
+        renderTimer();
+    }
+
+    /* ==========================================================
+       4. アラーム機能 (追加・削除・監視)
+       ========================================================== */
+    let alarms = [
+        { id: 1, time: "08:30", label: "月〜金", enabled: true },
+        { id: 2, time: "09:00", label: "土日", enabled: false }
+    ];
+
+    function renderAlarms() {
+        const container = document.getElementById('alarmContainer');
+        container.innerHTML = alarms.map(a => `
+            <div class="alarm-card">
+                <div>
+                    <div class="alarm-days">${a.label}</div>
+                    <div class="alarm-time">${a.time}</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <label class="switch">
+                        <input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="toggleAlarm(${a.id})">
+                        <span class="slider"></span>
+                    </label>
+                    <button class="reset-icon-btn" onclick="deleteAlarm(${a.id})">✕</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function toggleAlarm(id) {
+        const a = alarms.find(x => x.id === id);
+        if (a) a.enabled = !a.enabled;
+    }
+
+    function deleteAlarm(id) {
+        alarms = alarms.filter(x => x.id !== id);
+        renderAlarms();
+    }
+
+    /* ==========================================================
+       5. モーダル操作 (アラーム追加・タイマー設定)
+       ========================================================== */
+    function openCreateModal() {
+        const modal = document.getElementById('createModal');
+        const title = document.getElementById('modalTitle');
+        if (currentTab === 'alarm') {
+            title.textContent = 'アラームを追加';
+            document.getElementById('modalLabelInput').style.display = 'block';
+        } else if (currentTab === 'timer') {
+            title.textContent = 'タイマー時間を設定';
+            document.getElementById('modalLabelInput').style.display = 'none';
+        } else if (currentTab === 'stopwatch') {
+            resetSW();
+            return;
+        }
+        modal.classList.add('active');
+    }
+
+    function closeModal() {
+        document.getElementById('createModal').classList.remove('active');
+    }
+
+    function saveModalData() {
+        const timeVal = document.getElementById('modalTimeInput').value;
+        const labelVal = document.getElementById('modalLabelInput').value || 'アラーム';
+        if (!timeVal) return;
+
+        if (currentTab === 'alarm') {
+            alarms.push({ id: Date.now(), time: timeVal, label: labelVal, enabled: true });
+            renderAlarms();
+        } else if (currentTab === 'timer') {
+            const parts = timeVal.split(':');
+            const sec = parseInt(parts[0]) * 60 + parseInt(parts[1]);
+            if (sec > 0) {
+                timerTotalSec = sec;
+                timerRemainingSec = sec;
+                resetTimer();
+            }
+        }
+        closeModal();
+    }
+
+    /* ==========================================================
+       6. 時計 & 電波補正 (NTP) & アラーム判定
+       ========================================================== */
+    let ntpOffset = 0;
+    let lastCheckedMinute = "";
+
+    function updateClock() {
+        const now = new Date(Date.now() + ntpOffset);
+        const h = String(now.getHours()).padStart(2, '0');
+        const m = String(now.getMinutes()).padStart(2, '0');
+        const s = String(now.getSeconds()).padStart(2, '0');
+        
+        document.getElementById('mainTime').textContent = `${h}:${m}`;
+        document.getElementById('mainSec').textContent = `:${s}`;
+
+        const days = ['日曜日','月曜日','火曜日','水曜日','木曜日','金曜日','土曜日'];
+        document.getElementById('mainDate').textContent = `${now.getMonth() + 1}月${now.getDate()}日 ${days[now.getDay()]}`;
+
+        // アラームチェック (1分に1回発動)
+        const currentHM = `${h}:${m}`;
+        if (s === "00" && currentHM !== lastCheckedMinute) {
+            lastCheckedMinute = currentHM;
+            alarms.forEach(a => {
+                if (a.enabled && a.time === currentHM) {
+                    playBeepSound(1000, 5);
+                    alert(`🔔 アラーム: ${a.label} (${a.time})`);
+                }
+            });
+        }
+        requestAnimationFrame(updateClock);
+    }
+
+    async function syncNTP() {
+        const btn = document.getElementById('ntpBtn');
+        btn.textContent = '同期中...';
+        const start = performance.now();
+        try {
+            const res = await fetch('https://worldtimeapi.org/api/timezone/Etc/UTC', { cache: 'no-store' });
+            const data = await res.json();
+            const latency = (performance.now() - start) / 2;
+            ntpOffset = (new Date(data.utc_datetime).getTime() + latency) - Date.now();
+            btn.textContent = `電波補正完了 (ズレ: ${(ntpOffset/1000).toFixed(3)}s)`;
+            playBeepSound(1200, 2);
+        } catch (e) {
+            btn.textContent = '同期失敗 (端末時刻を使用)';
+        }
+    }
+
+    /* ==========================================================
+       7. ストップウォッチ
+       ========================================================== */
+    let swRunning = false, swStart = 0, swElapsed = 0, swInterval = null;
+
+    function toggleSW() {
+        const btn = document.getElementById('swActionBtn');
+        if (swRunning) {
+            clearInterval(swInterval);
+            swRunning = false;
+            btn.textContent = '再開';
+        } else {
+            swRunning = true;
+            swStart = performance.now() - swElapsed;
+            btn.textContent = '停止';
+            swInterval = setInterval(() => {
+                swElapsed = performance.now() - swStart;
+                const min = String(Math.floor(swElapsed / 60000)).padStart(2, '0');
+                const sec = String(Math.floor((swElapsed % 60000) / 1000)).padStart(2, '0');
+                const cs = String(Math.floor((swElapsed % 1000) / 10)).padStart(2, '0');
+                document.getElementById('swDigits').textContent = `${min}:${sec}.${cs}`;
+            }, 20);
+        }
+    }
+
+    function resetSW() {
+        clearInterval(swInterval);
+        swRunning = false;
+        swElapsed = 0;
+        document.getElementById('swDigits').textContent = '00:00.00';
+        document.getElementById('swActionBtn').textContent = '開始';
+    }
+
+    // 初期化実行
+    renderTimer();
+    renderAlarms();
+    requestAnimationFrame(updateClock);
+</script>
+</body>
+</html>
